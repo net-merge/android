@@ -84,16 +84,20 @@ Requires Android 8.0 or newer.
   is on.
 - **Network cards:** each network's status, its share of the traffic, and its live download and
   upload speeds.
-- **Speed limit:** tap *Speed limit* on a network to cap it: 1, 2, 5, 10, 20, 50 or 100 Mbit/s, or any other
+- **Speed limit:** tap the speed-limit row (the gauge icon) on a network to cap it: 1, 2, 5, 10, 20, 50 or 100 Mbit/s, or any other
   speed. The cap covers that network's downloads and uploads, across all of its connections, and it is kept
   after a restart.
-- **Last minute:** a live chart of how much each network carried.
+- **Last minute:** a live chart of how much each network carried over the last 60 seconds.
 - **Split evenly:** gives both networks the same share of new connections instead of following
   their speed. Only useful when Wi-Fi and mobile data are about as fast as each other.
 - **Use all networks:** uses IPv6 only if every network has it, so apps use both networks.
-- **Pause when there is only one connection:** pauses by itself when fewer than two networks have internet,
-  and starts again when a second one works. Switching it by hand always wins.
-- **Start when the phone starts:** starts net-merge after a restart.
+- **Pause with one network:** pauses by itself when only one network is connected, and starts again when a
+  second one connects. A Wi-Fi without internet, like a camera's, keeps it on so the internet stays on mobile
+  data. Switching it by hand always wins.
+- **Start with the phone:** starts net-merge after a restart.
+
+Each setting and each item under *What it can't do* shows an icon and a short title; tap it for the full
+explanation.
 - **Version line:** shows the version. When a newer one is out it turns into *Update to vX*, which opens the
   release page. The app checks at start and every 6 hours, and installing stays your choice.
 
