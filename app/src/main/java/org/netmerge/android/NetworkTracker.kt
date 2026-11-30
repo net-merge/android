@@ -44,6 +44,8 @@ class NetworkTracker(
         val v6: Boolean,
         /** The system's downstream bandwidth estimate in kbit/s, 0 if unknown. */
         val downKbps: Int,
+        /** Its own addresses with their prefix ("192.168.42.17/24"); devices there are reached only through it. */
+        val subnets: List<String>,
     )
 
     private val cm = context.getSystemService(ConnectivityManager::class.java)
@@ -116,7 +118,10 @@ class NetworkTracker(
             val n = (seen[base] ?: 0) + 1
             seen[base] = n
             val name = if (n == 1) base else "$base $n"
-            Tracked(name, network, hasV4(lp), hasV6(lp), bw[network] ?: 0)
+            // Mobile data has no devices next to the phone, and some carriers hand out a /8.
+            val subnets = if (transport == NetworkCapabilities.TRANSPORT_CELLULAR) emptyList()
+            else lp?.linkAddresses.orEmpty().map { "${it.address.hostAddress}/${it.prefixLength}" }
+            Tracked(name, network, hasV4(lp), hasV6(lp), bw[network] ?: 0, subnets)
         }.filter { it.v4 || it.v6 }
     }
 

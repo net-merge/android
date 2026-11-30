@@ -22,6 +22,7 @@ import (
 	"github.com/xjasonlyu/tun2socks/v2/tunnel"
 
 	"netmerge-android/internal/engine"
+	"netmerge-android/internal/nics"
 )
 
 // udpSessionTimeout ends idle UDP sessions sooner than tun2socks' 60s (see upstream).
@@ -45,6 +46,16 @@ func group(proto int, m *M.Metadata, dst string) string {
 
 func (p tunProxy) DialContext(ctx context.Context, m *M.Metadata) (net.Conn, error) {
 	dst := m.DstIP.Unmap().String()
+	// A device on one of the networks' own subnets (camera, router page, NAS) is only reachable
+	// there, so it skips balancing, and works even when that network has no internet.
+	if idx := nics.Local(m.DstIP.Unmap()); idx != 0 {
+		d := net.Dialer{Control: nics.ForceEgress(idx, m.DstIP.Unmap().Is6()), Timeout: p.b.ConnectTimeout}
+		conn, err := d.DialContext(ctx, "tcp", net.JoinHostPort(dst, strconv.Itoa(int(m.DstPort))))
+		if err != nil {
+			return nil, err
+		}
+		return keepReading{conn}, nil
+	}
 	conn, err := p.b.DialPinnedGroup(ctx, dst, int(m.DstPort), group(6, m, dst))
 	if err != nil {
 		return nil, err
@@ -57,6 +68,14 @@ func (p tunProxy) DialUDP(m *M.Metadata) (net.PacketConn, error) {
 	f := engine.Fam4
 	if d.Is6() {
 		f = engine.Fam6
+	}
+	if idx := nics.Local(d); idx != 0 {
+		network := "udp4"
+		if d.Is6() {
+			network = "udp6"
+		}
+		lc := net.ListenConfig{Control: nics.ForceEgress(idx, d.Is6())}
+		return lc.ListenPacket(context.Background(), network, ":0")
 	}
 	// UDP to port 443 is QUIC, where one socket can carry a whole download. It has to count in the
 	// balancing like a TCP connection, or such downloads pile onto one network by chance.

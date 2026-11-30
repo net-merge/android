@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -146,18 +147,30 @@ class MergeVpnService : VpnService() {
             .addDnsServer("1.1.1.1")
             .addDnsServer("8.8.8.8")
             .addDisallowedApplication(packageName)
+            // Apps that bind to a network themselves (camera apps on a Wi-Fi without internet) get
+            // it, as with the VPN off. Everything else still comes through the TUN.
+            .allowBypass()
             .setConfigureIntent(
                 PendingIntent.getActivity(
                     this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
+        // Device discovery (mDNS, SSDP, broadcasts) has to reach the Wi-Fi itself; the engine relays
+        // only unicast. ponytail: Android 13+ only; before it, the routes would have to be split by hand.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching {
+            builder.excludeRoute(IpPrefix(InetAddress.getByName("224.0.0.0"), 4))
+            builder.excludeRoute(IpPrefix(InetAddress.getByName("255.255.255.255"), 32))
+        }.onFailure { Log.w(TAG, "discovery not excluded", it) }
         if (nets.isNotEmpty()) builder.setUnderlyingNetworks(nets.map { it.network }.toTypedArray())
         // IPv6: a ULA so apps still prefer IPv4 on dual-stack sites (see upstream tun.go).
         runCatching {
             builder.addAddress("fd6e:6d65:7267::1", 64)
             builder.addRoute("::", 0)
             builder.addDnsServer("2606:4700:4700::1111")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                builder.excludeRoute(IpPrefix(InetAddress.getByName("ff00::"), 8))
+            }
         }.onFailure { Log.w(TAG, "IPv6 not captured", it) }
 
         val pfd = try {
@@ -224,7 +237,8 @@ class MergeVpnService : VpnService() {
                     .put("handle", n.network.networkHandle.toString())
                     .put("v4", n.v4)
                     .put("v6", n.v6)
-                    .put("downKbps", n.downKbps),
+                    .put("downKbps", n.downKbps)
+                    .put("subnets", JSONArray(n.subnets)),
             )
         }
         runCatching { netmerge.Netmerge.setNetworks(arr.toString()) }

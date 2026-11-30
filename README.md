@@ -43,6 +43,11 @@ and mobile data. Plug it in while merging is on and it shows up as its own **Eth
 unplug it and its connections move to the other networks. Two adapters show up as
 "Ethernet" and "Ethernet 2". Your phone must support USB Ethernet (most Android 9+ phones do).
 
+Devices next to the phone, such as your router's page, a NAS, or a camera or diagnostic tool with
+its own Wi-Fi and no internet, are reached directly over the network they are on, never over
+mobile data. Apps that pick a Wi-Fi themselves (camera apps often do) get it, as with net-merge
+off. On Android 13 and later, device discovery (mDNS, SSDP, broadcasts) also skips net-merge.
+
 ## Limitations
 
 The app shows these too, so nobody has to find them here first.
@@ -79,16 +84,20 @@ Requires Android 8.0 or newer.
   is on.
 - **Network cards:** each network's status, its share of the traffic, and its live download and
   upload speeds.
-- **Speed limit:** tap *Speed limit* on a network to cap it: 1, 2, 5, 10, 20, 50 or 100 Mbit/s, or any other
+- **Speed limit:** tap the speed-limit row (the gauge icon) on a network to cap it: 1, 2, 5, 10, 20, 50 or 100 Mbit/s, or any other
   speed. The cap covers that network's downloads and uploads, across all of its connections, and it is kept
   after a restart.
-- **Last minute:** a live chart of how much each network carried.
+- **Last minute:** a live chart of how much each network carried over the last 60 seconds.
 - **Split evenly:** gives both networks the same share of new connections instead of following
   their speed. Only useful when Wi-Fi and mobile data are about as fast as each other.
 - **Use all networks:** uses IPv6 only if every network has it, so apps use both networks.
-- **Pause when there is only one connection:** pauses by itself when fewer than two networks have internet,
-  and starts again when a second one works. Switching it by hand always wins.
-- **Start when the phone starts:** starts net-merge after a restart.
+- **Pause with one network:** pauses by itself when only one network is connected, and starts again when a
+  second one connects. A Wi-Fi without internet, like a camera's, keeps it on so the internet stays on mobile
+  data. Switching it by hand always wins.
+- **Start with the phone:** starts net-merge after a restart.
+
+Each setting and each item under *What it can't do* shows an icon and a short title; tap it for the full
+explanation.
 - **Version line:** shows the version. When a newer one is out it turns into *Update to vX*, which opens the
   release page. The app checks at start and every 6 hours, and installing stays your choice.
 

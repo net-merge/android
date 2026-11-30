@@ -2,8 +2,12 @@ package netmerge
 
 import (
 	"encoding/json"
+	"net/netip"
 	"testing"
 	"time"
+
+	"netmerge-android/internal/engine"
+	"netmerge-android/internal/nics"
 )
 
 func TestSetNetworksAndStats(t *testing.T) {
@@ -24,6 +28,13 @@ func TestSetNetworksAndStats(t *testing.T) {
 	}
 	if indexes["Wi-Fi"] != 1 || indexes["Mobile data"] != 2 {
 		t.Fatalf("indexes changed: %v", indexes)
+	}
+	// A network's own subnet is routed to it.
+	if err := SetNetworks(`[{"name":"Wi-Fi","handle":"1","v4":true,"subnets":["192.168.42.17/24"]}]`); err != nil {
+		t.Fatal(err)
+	}
+	if got := nics.Local(netip.MustParseAddr("192.168.42.1")); got != indexes["Wi-Fi"] {
+		t.Fatalf("camera's subnet goes to %d, want Wi-Fi (%d)", got, indexes["Wi-Fi"])
 	}
 	if err := SetNetworks(`[{"name":"x","handle":"nope"}]`); err == nil {
 		t.Fatal("want error for a bad handle")
@@ -143,5 +154,36 @@ func TestNewer(t *testing.T) {
 		if got := Newer(c.cur, c.latest); got != c.want {
 			t.Errorf("Newer(%q, %q) = %v", c.cur, c.latest, got)
 		}
+	}
+}
+
+// A camera's Wi-Fi without internet next to mobile data keeps merging on (pausing would let Android
+// send everything into the camera's Wi-Fi); mobile data alone still lets it pause.
+func TestNetworkWithoutInternetKeepsMergingOn(t *testing.T) {
+	if err := SetNetworks(`[{"name":"Mobile data","handle":"1","v4":true},{"name":"Camera","handle":"2","v4":true}]`); err != nil {
+		t.Fatal(err)
+	}
+	set := func(name string, up bool) {
+		skip := map[string]struct{}{}
+		for {
+			sl := sched.Acquire(skip)
+			sched.Release(sl)
+			if sl.Name == name {
+				sched.SetState(sl, engine.Fam4, up)
+				return
+			}
+			skip[sl.Name] = struct{}{}
+		}
+	}
+	set("Mobile data", true)
+	set("Camera", false)
+	if n, _ := usableAndMoving(); n != 2 {
+		t.Fatalf("mobile data + camera Wi-Fi: usable %d, want 2", n)
+	}
+	if err := SetNetworks(`[{"name":"Mobile data","handle":"1","v4":true}]`); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := usableAndMoving(); n != 1 {
+		t.Fatalf("mobile data alone: usable %d, want 1", n)
 	}
 }
