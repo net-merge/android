@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.netmerge.android.Engine
@@ -132,6 +134,8 @@ fun MainScreen(
                 IntroCard()
             }
             Spacer(Modifier.height(14.dp))
+            SupportCard()
+            Spacer(Modifier.height(14.dp))
             LimitsCard()
             Spacer(Modifier.height(14.dp))
             SettingsCard(
@@ -140,8 +144,6 @@ fun MainScreen(
                 autoPause, onAutoPause,
                 startOnBoot, onStartOnBoot,
             )
-            Spacer(Modifier.height(14.dp))
-            SupportCard()
             Spacer(Modifier.height(18.dp))
             VersionLine(version, update)
             Spacer(Modifier.height(6.dp))
@@ -169,17 +171,21 @@ private fun Header(phase: Engine.Phase, networks: Int) {
             transitionSpec = { (fadeIn(tween(300)) + slideInVertically { it / 2 }) togetherWith fadeOut(tween(200)) },
             label = "status",
         ) { (ph, n) ->
-            val (text, color) = when (ph) {
-                Engine.Phase.OFF -> "Off · tap to merge Wi-Fi, mobile data and Ethernet" to p.muted
-                Engine.Phase.STARTING -> "Connecting…" to p.warn
-                Engine.Phase.PAUSED -> "Paused: one connection" to p.warn
+            val (icon, text, color) = when (ph) {
+                Engine.Phase.OFF -> Triple(R.drawable.ic_power, "Off", p.muted)
+                Engine.Phase.STARTING -> Triple(R.drawable.ic_sync, "Connecting", p.warn)
+                Engine.Phase.PAUSED -> Triple(R.drawable.ic_pause_circle, "Paused", p.warn)
                 Engine.Phase.ON -> when (n) {
-                    0 -> "Waiting for networks" to p.warn
-                    1 -> "Using 1 network" to p.warn
-                    else -> "Merging $n networks" to p.good
+                    0 -> Triple(R.drawable.ic_hourglass_top, "Waiting for networks", p.warn)
+                    1 -> Triple(R.drawable.ic_merge, "1 network", p.warn)
+                    else -> Triple(R.drawable.ic_merge, "$n networks", p.good)
                 }
             }
-            Text(text, color = color, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                Ico(icon, color, 18.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(text, color = color, fontSize = 15.sp)
+            }
         }
     }
 }
@@ -197,20 +203,19 @@ private fun CombinedSpeed(phase: Engine.Phase, stats: List<Stats>) {
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onBackground.copy(alpha = alpha),
         )
-        Text("combined", color = p.muted.copy(alpha = alpha), fontSize = 13.sp)
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            SpeedLabel("↓", down, p.wifi.copy(alpha = alpha))
-            SpeedLabel("↑", up, p.cell.copy(alpha = alpha))
+            SpeedLabel(R.drawable.ic_arrow_downward, "Download", down, p.wifi.copy(alpha = alpha))
+            SpeedLabel(R.drawable.ic_arrow_upward, "Upload", up, p.cell.copy(alpha = alpha))
         }
     }
 }
 
 @Composable
-private fun SpeedLabel(arrow: String, value: Float, color: Color) {
+private fun SpeedLabel(icon: Int, label: String, value: Float, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(arrow, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.width(6.dp))
+        Ico(icon, color, 18.dp, label)
+        Spacer(Modifier.width(4.dp))
         Text(Stats.rate(value.toDouble()), color = MaterialTheme.colorScheme.onBackground, fontSize = 15.sp, fontFamily = FontFamily.Monospace)
     }
 }
@@ -244,7 +249,10 @@ private fun ChartCard(stats: List<Stats>, history: Map<String, List<Float>>) {
     val p = LocalPalette.current
     Card {
         Column {
-            Text("Last minute", color = p.muted, fontSize = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ico(R.drawable.ic_history, p.muted, 16.dp, "Last minute")
+                Text(" 60 s", color = p.muted, fontSize = 13.sp)
+            }
             Spacer(Modifier.height(10.dp))
             LiveChart(
                 series = stats.map { colorFor(it.name, p) to (history[it.name] ?: emptyList()) },
@@ -305,8 +313,10 @@ private fun NetworkCard(s: Stats, all: List<Stats>, index: Int, onLimit: (String
                         }
                         Spacer(Modifier.width(6.dp))
                         Text(s.status, color = statusColor, fontSize = 13.sp)
-                        Text("  ·  ${s.active} open", color = p.muted, fontSize = 13.sp)
-                        if (s.state6 == "up") Text("  ·  IPv6", color = p.muted, fontSize = 13.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Ico(R.drawable.ic_link, p.muted, 14.dp, "open connections")
+                        Text(" ${s.active}", color = p.muted, fontSize = 13.sp)
+                        if (s.state6 == "up") Text("   IPv6", color = p.muted, fontSize = 13.sp)
                     }
                 }
                 Text(
@@ -327,9 +337,9 @@ private fun NetworkCard(s: Stats, all: List<Stats>, index: Int, onLimit: (String
             }
             Spacer(Modifier.height(12.dp))
             Row {
-                Metric("↓ Download", Stats.rate(s.rateIn), Modifier.weight(1f))
-                Metric("↑ Upload", Stats.rate(s.rateOut), Modifier.weight(1f))
-                Metric("Moved", Stats.size((s.bytesIn + s.bytesOut).toDouble()), Modifier.weight(1f))
+                Metric(R.drawable.ic_download, "Download", Stats.rate(s.rateIn), Modifier.weight(1f))
+                Metric(R.drawable.ic_upload, "Upload", Stats.rate(s.rateOut), Modifier.weight(1f))
+                Metric(R.drawable.ic_data_usage, "Moved", Stats.size((s.bytesIn + s.bytesOut).toDouble()), Modifier.weight(1f))
             }
             Spacer(Modifier.height(12.dp))
             Row(
@@ -340,23 +350,24 @@ private fun NetworkCard(s: Stats, all: List<Stats>, index: Int, onLimit: (String
                     .padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Speed limit", color = p.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                Text(
-                    if (s.limitMbps > 0) Stats.limitText(s.limitMbps) else "Unlimited",
-                    color = if (s.limitMbps > 0) p.warn else MaterialTheme.colorScheme.onSurface,
-                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                )
-                Text("  ›", color = p.muted, fontSize = 14.sp)
+                Ico(R.drawable.ic_speed, p.muted, 18.dp, "Speed limit")
+                Spacer(Modifier.weight(1f))
+                if (s.limitMbps > 0) {
+                    Text(Stats.limitText(s.limitMbps), color = p.warn, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                } else {
+                    Ico(R.drawable.ic_all_inclusive, MaterialTheme.colorScheme.onSurface, 18.dp, "Unlimited")
+                }
+                Ico(R.drawable.ic_chevron_right, p.muted, 18.dp)
             }
         }
     }
 }
 
 @Composable
-private fun Metric(label: String, value: String, modifier: Modifier) {
+private fun Metric(icon: Int, label: String, value: String, modifier: Modifier) {
     val p = LocalPalette.current
     Column(modifier) {
-        Text(label, color = p.muted, fontSize = 12.sp)
+        Ico(icon, p.muted, 16.dp, label)
         Text(value, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, fontFamily = FontFamily.Monospace)
     }
 }
@@ -365,10 +376,11 @@ private fun Metric(label: String, value: String, modifier: Modifier) {
 private fun WaitingCard() {
     val p = LocalPalette.current
     Card {
-        Text(
-            "Waiting for Wi-Fi, mobile data or Ethernet. Make sure they are switched on or plugged in.",
-            color = p.muted, fontSize = 14.sp,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Ico(R.drawable.ic_hourglass_top, p.warn, 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Text("Turn on Wi-Fi or mobile data, or plug in Ethernet.", color = p.muted, fontSize = 14.sp)
+        }
     }
 }
 
@@ -378,19 +390,17 @@ private fun IntroCard() {
     Card {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.ic_wifi), null, tint = p.wifi, modifier = Modifier.size(20.dp))
-                Text("  +  ", color = p.muted)
-                Icon(painterResource(R.drawable.ic_cell), null, tint = p.cell, modifier = Modifier.size(20.dp))
-                Text("  +  ", color = p.muted)
-                Icon(painterResource(R.drawable.ic_ethernet), null, tint = p.eth, modifier = Modifier.size(20.dp))
+                Ico(R.drawable.ic_wifi, p.wifi, 20.dp, "Wi-Fi")
+                Ico(R.drawable.ic_add, p.muted, 14.dp, Modifier.padding(horizontal = 6.dp))
+                Ico(R.drawable.ic_cell, p.cell, 20.dp, "mobile data")
+                Ico(R.drawable.ic_add, p.muted, 14.dp, Modifier.padding(horizontal = 6.dp))
+                Ico(R.drawable.ic_ethernet, p.eth, 20.dp, "Ethernet")
                 Spacer(Modifier.width(10.dp))
                 Text("Use them all at once", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Each new connection goes out over Wi-Fi, mobile data or a USB Ethernet adapter, balanced by how fast each one is. " +
-                    "Downloads and pages that open many connections get faster; a single connection stays on one network. " +
-                    "Mobile data stays on while merging, so keep an eye on your data plan.",
+                "Each new connection goes over the network with the most room, so apps that open many connections get faster.",
                 color = p.muted, fontSize = 14.sp, lineHeight = 20.sp,
             )
         }
@@ -464,17 +474,32 @@ private fun LimitChoice(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun LimitsCard() {
     val p = LocalPalette.current
     Card {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("What it can't do", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            for (line in listOf(
-                "One connection always stays on one network. A Play Store download, a single browser download or one video mostly use one connection, so they don't get faster, and they can use only one network at a time.",
-                "Speed adds up when an app opens many connections at once, like a download manager (ADM) with several parts, or a torrent.",
-                "Two networks only add up if each reaches the internet by its own path, and the total can't beat the two speeds added together.",
-                "Android allows one VPN app at a time, so net-merge can't run next to another VPN.",
-                "Mobile data stays on while this runs and counts against your plan. Some sites tie your login to one address and may ask you to log in again.",
-            )) {
-                Text(line, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
+                Ico(R.drawable.ic_info, p.muted, 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("What it can't do", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             }
+            InfoRow(
+                R.drawable.ic_commit, p.warn, "One connection, one network",
+                "A Play Store download, a single browser download or one video mostly use one connection, so they don't get faster, and they use only one network at a time.",
+            )
+            InfoRow(
+                R.drawable.ic_call_split, p.warn, "Many connections add up",
+                "Speed adds up when an app opens many connections at once, like a download manager (ADM) with several parts, or a torrent.",
+            )
+            InfoRow(
+                R.drawable.ic_alt_route, p.warn, "Needs separate paths",
+                "Two networks only add up if each reaches the internet by its own path, and the total can't beat the two speeds added together.",
+            )
+            InfoRow(
+                R.drawable.ic_vpn_lock, p.warn, "One VPN at a time",
+                "Android allows one VPN app at a time, so net-merge can't run next to another VPN.",
+            )
+            InfoRow(
+                R.drawable.ic_data_usage, p.warn, "Mobile data stays on",
+                "It counts against your plan while this runs. Some sites tie your login to one address and may ask you to log in again.",
+            )
         }
     }
 }
@@ -485,16 +510,21 @@ private fun SupportCard() {
     val uri = LocalUriHandler.current
     Card {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Support net-merge", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            Text(
-                "net-merge is free, with no ads and no tracking. If it helps you, a small tip keeps it going.",
-                color = p.muted, fontSize = 13.sp, lineHeight = 18.sp,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Ico(R.drawable.ic_favorite, p.bad, 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Support net-merge", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Text("Free, no ads, no tracking. A tip keeps it going.", color = p.muted, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = { uri.openUri("https://buymeacoffee.com/rohit267") }, modifier = Modifier.weight(1f)) {
-                    Text("Buy me a coffee")
+                    Ico(R.drawable.ic_coffee, p.cell, 18.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Coffee")
                 }
                 OutlinedButton(onClick = { uri.openUri("https://paypal.me/champdev") }, modifier = Modifier.weight(1f)) {
+                    Ico(R.drawable.ic_payments, p.wifi, 18.dp)
+                    Spacer(Modifier.width(8.dp))
                     Text("PayPal")
                 }
             }
@@ -506,26 +536,73 @@ private fun SupportCard() {
 private fun VersionLine(version: String, update: String?) {
     val p = LocalPalette.current
     val uri = LocalUriHandler.current
-    Text(
-        if (update != null) "Update to $update" else "v$version",
-        color = if (update != null) p.good else p.muted,
-        fontSize = 13.sp,
-        fontWeight = if (update != null) FontWeight.SemiBold else FontWeight.Normal,
-        modifier = Modifier
+    Row(
+        Modifier
             .clip(RoundedCornerShape(8.dp))
             .clickable { uri.openUri(UpdateCheck.RELEASES) }
             .padding(horizontal = 10.dp, vertical = 6.dp),
-    )
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (update != null) {
+            Ico(R.drawable.ic_system_update, p.good, 16.dp)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            if (update != null) "Update to $update" else "v$version",
+            color = if (update != null) p.good else p.muted,
+            fontSize = 13.sp,
+            fontWeight = if (update != null) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
 }
 
 @Composable
-private fun SettingRow(title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun Ico(icon: Int, tint: Color, size: Dp, label: String? = null, modifier: Modifier = Modifier) {
+    Icon(painterResource(icon), label, tint = tint, modifier = modifier.size(size))
+}
+
+@Composable
+private fun Ico(icon: Int, tint: Color, size: Dp, modifier: Modifier) = Ico(icon, tint, size, null, modifier)
+
+/** An icon and a short title; the explanation opens on tap. */
+@Composable
+private fun InfoRow(icon: Int, tint: Color, title: String, detail: String, trailing: @Composable () -> Unit = {}) {
     val p = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-            Text(text, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp)
+    var open by remember { mutableStateOf(false) }
+    val turn by animateFloatAsState(if (open) 180f else 0f, tween(250), label = "turn")
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable { open = !open }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(36.dp).clip(CircleShape).background(tint.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) { Ico(icon, tint, 20.dp) }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Ico(R.drawable.ic_expand_more, p.muted, 20.dp, if (open) "Hide details" else "Show details", Modifier.rotate(turn))
+            }
+            trailing()
         }
+        AnimatedVisibility(
+            open,
+            enter = expandVertically(tween(250)) + fadeIn(tween(250)),
+            exit = shrinkVertically(tween(200)) + fadeOut(tween(150)),
+        ) {
+            Text(detail, color = p.muted, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(start = 48.dp, top = 2.dp, bottom = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingRow(icon: Int, title: String, text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    InfoRow(icon, if (checked) p.good else p.muted, title, text) {
         Spacer(Modifier.width(12.dp))
         Switch(
             checked = checked,
@@ -547,28 +624,32 @@ private fun SettingsCard(
     onStartOnBoot: (Boolean) -> Unit,
 ) {
     Card {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SettingRow(
+                R.drawable.ic_balance,
                 "Split evenly",
                 "Give every network the same share of new connections instead of following their speed. " +
                     "Only helps when your networks are about as fast as each other.",
                 evenSplit, onEvenSplit,
             )
             SettingRow(
+                R.drawable.ic_hub,
                 "Use all networks",
                 "Use IPv6 only if every network has it, so apps use all of them. Off: IPv6 is allowed and " +
                     "goes only over the networks that have it.",
                 useAllNetworks, onUseAllNetworks,
             )
             SettingRow(
-                "Pause when there is only one connection",
+                R.drawable.ic_pause_circle,
+                "Pause with one network",
                 "Pauses by itself when only one network is connected, and starts again when a second one " +
                     "connects. A Wi-Fi without internet, like a camera's, keeps it on so the internet stays on " +
                     "mobile data. Switching it on or off by hand always wins.",
                 autoPause, onAutoPause,
             )
             SettingRow(
-                "Start when the phone starts",
+                R.drawable.ic_restart_alt,
+                "Start with the phone",
                 "Starts net-merge after a restart. The first time, it asks for the VPN permission.",
                 startOnBoot, onStartOnBoot,
             )
