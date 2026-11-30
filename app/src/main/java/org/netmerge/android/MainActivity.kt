@@ -32,6 +32,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Some phones (ColorOS) keep apps at 60 Hz unless they ask, which made scrolling feel slow.
+        @Suppress("DEPRECATION") val d = windowManager.defaultDisplay
+        d.supportedModes
+            .filter { it.physicalWidth == d.mode.physicalWidth && it.physicalHeight == d.mode.physicalHeight }
+            .maxByOrNull { it.refreshRate }
+            ?.let { m -> window.attributes = window.attributes.apply { preferredDisplayModeId = m.modeId } }
         Engine.loadSettings(this)
         UpdateCheck.start()
         setContent {
