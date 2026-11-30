@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -139,6 +140,8 @@ fun MainScreen(
                 autoPause, onAutoPause,
                 startOnBoot, onStartOnBoot,
             )
+            Spacer(Modifier.height(14.dp))
+            SupportCard()
             Spacer(Modifier.height(18.dp))
             VersionLine(version, update)
             Spacer(Modifier.height(6.dp))
@@ -477,6 +480,29 @@ private fun LimitsCard() {
 }
 
 @Composable
+private fun SupportCard() {
+    val p = LocalPalette.current
+    val uri = LocalUriHandler.current
+    Card {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Support net-merge", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                "net-merge is free, with no ads and no tracking. If it helps you, a small tip keeps it going.",
+                color = p.muted, fontSize = 13.sp, lineHeight = 18.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { uri.openUri("https://buymeacoffee.com/rohit267") }, modifier = Modifier.weight(1f)) {
+                    Text("Buy me a coffee")
+                }
+                OutlinedButton(onClick = { uri.openUri("https://paypal.me/champdev") }, modifier = Modifier.weight(1f)) {
+                    Text("PayPal")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun VersionLine(version: String, update: String?) {
     val p = LocalPalette.current
     val uri = LocalUriHandler.current
@@ -536,8 +562,9 @@ private fun SettingsCard(
             )
             SettingRow(
                 "Pause when there is only one connection",
-                "Pauses by itself when fewer than two networks have internet, and starts again when a second " +
-                    "one works. Switching it on or off by hand always wins.",
+                "Pauses by itself when only one network is connected, and starts again when a second one " +
+                    "connects. A Wi-Fi without internet, like a camera's, keeps it on so the internet stays on " +
+                    "mobile data. Switching it on or off by hand always wins.",
                 autoPause, onAutoPause,
             )
             SettingRow(
