@@ -276,10 +276,12 @@ var ap autoPauser
 
 func usableAndMoving() (usable int, moving int64) {
 	var rate float64
+	present := 0
 	for _, s := range sched.Snapshot() {
 		if !s.Present {
 			continue
 		}
+		present++
 		if s.State == "up" || s.State6 == "up" {
 			usable++
 		}
@@ -288,6 +290,11 @@ func usableAndMoving() (usable int, moving int64) {
 	}
 	if rate < quietRate {
 		moving = 0 // idle keep-alive connections are always open, so they don't hold back a pause
+	}
+	// A second network without internet (a camera's own Wi-Fi) also needs merging: paused, Android
+	// may send everything into it. Merging keeps the internet on the network that has it.
+	if usable == 1 && present >= 2 {
+		usable = 2
 	}
 	return usable, moving
 }
