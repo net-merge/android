@@ -43,6 +43,11 @@ and mobile data. Plug it in while merging is on and it shows up as its own **Eth
 unplug it and its connections move to the other networks. Two adapters show up as
 "Ethernet" and "Ethernet 2". Your phone must support USB Ethernet (most Android 9+ phones do).
 
+Devices next to the phone, such as your router's page, a NAS, or a camera or diagnostic tool with
+its own Wi-Fi and no internet, are reached directly over the network they are on, never over
+mobile data. Apps that pick a Wi-Fi themselves (camera apps often do) get it, as with net-merge
+off. On Android 13 and later, device discovery (mDNS, SSDP, broadcasts) also skips net-merge.
+
 ## Limitations
 
 The app shows these too, so nobody has to find them here first.

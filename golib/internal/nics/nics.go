@@ -6,7 +6,9 @@ package nics
 
 import (
 	"net"
+	"net/netip"
 	"sync"
+	"sync/atomic"
 )
 
 // Nic is one network (Wi-Fi, cellular) with the source addresses flows are pinned to. On Android
@@ -41,3 +43,40 @@ func handle(index int) (uint64, bool) {
 // (and /sys/class/net is blocked by SELinux), so link rates stay at zero; the scheduler then
 // relies only on the traffic it carries itself.
 func Octets(int) (in, out uint64, ok bool) { return 0, 0, false }
+
+// A network's own subnet (a directly connected link) and the index of that network.
+type local struct {
+	p     netip.Prefix
+	index int
+}
+
+var locals atomic.Pointer[[]local]
+
+// SetLocal replaces each network's own subnets: index -> addresses as LinkProperties reports them
+// ("192.168.42.17/24"). Flows to these go straight to that network, internet or not.
+func SetLocal(m map[int][]string) {
+	var l []local
+	for idx, cidrs := range m {
+		for _, c := range cidrs {
+			p, err := netip.ParsePrefix(c)
+			if err != nil || p.IsSingleIP() || p.Addr().IsLinkLocalUnicast() {
+				continue // a lone address holds no other device; fe80:: is never routed
+			}
+			l = append(l, local{p.Masked(), idx})
+		}
+	}
+	locals.Store(&l)
+}
+
+// Local returns the index of the network whose own subnet holds ip (the longest match), or 0.
+func Local(ip netip.Addr) int {
+	best, idx := -1, 0
+	if l := locals.Load(); l != nil {
+		for _, s := range *l {
+			if s.p.Bits() > best && s.p.Contains(ip) {
+				best, idx = s.p.Bits(), s.index
+			}
+		}
+	}
+	return idx
+}

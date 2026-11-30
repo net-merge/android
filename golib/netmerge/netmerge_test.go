@@ -2,8 +2,11 @@ package netmerge
 
 import (
 	"encoding/json"
+	"net/netip"
 	"testing"
 	"time"
+
+	"netmerge-android/internal/nics"
 )
 
 func TestSetNetworksAndStats(t *testing.T) {
@@ -24,6 +27,13 @@ func TestSetNetworksAndStats(t *testing.T) {
 	}
 	if indexes["Wi-Fi"] != 1 || indexes["Mobile data"] != 2 {
 		t.Fatalf("indexes changed: %v", indexes)
+	}
+	// A network's own subnet is routed to it.
+	if err := SetNetworks(`[{"name":"Wi-Fi","handle":"1","v4":true,"subnets":["192.168.42.17/24"]}]`); err != nil {
+		t.Fatal(err)
+	}
+	if got := nics.Local(netip.MustParseAddr("192.168.42.1")); got != indexes["Wi-Fi"] {
+		t.Fatalf("camera's subnet goes to %d, want Wi-Fi (%d)", got, indexes["Wi-Fi"])
 	}
 	if err := SetNetworks(`[{"name":"x","handle":"nope"}]`); err == nil {
 		t.Fatal("want error for a bad handle")

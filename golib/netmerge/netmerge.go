@@ -44,6 +44,9 @@ type network struct {
 	Weight float64 `json:"weight"`
 	// The system's bandwidth estimate (NetworkCapabilities link bandwidth), kbit/s; 0 = unknown.
 	DownKbps float64 `json:"downKbps"`
+	// The network's own addresses with their prefix ("192.168.42.17/24"); flows to those subnets
+	// (a camera on a Wi-Fi without internet) always go to this network.
+	Subnets []string `json:"subnets"`
 }
 
 // SetNetworks replaces the set of networks flows may use. It may be called at any time, before
@@ -60,6 +63,7 @@ func SetNetworks(js string) error {
 		maxDown = max(maxDown, n.DownKbps)
 	}
 	list := make([]nics.Nic, 0, len(in))
+	local := map[int][]string{}
 	for _, n := range in {
 		h, err := strconv.ParseUint(n.Handle, 10, 64)
 		if err != nil {
@@ -71,6 +75,7 @@ func SetNetworks(js string) error {
 			indexes[n.Name] = idx
 		}
 		nics.SetHandle(idx, h)
+		local[idx] = n.Subnets
 		w := n.Weight
 		if w <= 0 {
 			w = 1
@@ -92,6 +97,7 @@ func SetNetworks(js string) error {
 		list = append(list, nic)
 	}
 	sched.Update(list)
+	nics.SetLocal(local)
 	last, lastJS = list, js
 	// Flows on a network that just went away would otherwise hang until they time out.
 	sched.CloseGone()
