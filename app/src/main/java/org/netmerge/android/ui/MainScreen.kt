@@ -516,17 +516,10 @@ private fun SupportCard() {
                 Text("Support net-merge", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
             }
             Text("Free, no ads, no tracking. A tip keeps it going.", color = p.muted, fontSize = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = { uri.openUri("https://buymeacoffee.com/rohit267") }, modifier = Modifier.weight(1f)) {
-                    Ico(R.drawable.ic_coffee, p.cell, 18.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Coffee")
-                }
-                OutlinedButton(onClick = { uri.openUri("https://paypal.me/champdev") }, modifier = Modifier.weight(1f)) {
-                    Ico(R.drawable.ic_payments, p.wifi, 18.dp)
-                    Spacer(Modifier.width(8.dp))
-                    Text("PayPal")
-                }
+            OutlinedButton(onClick = { uri.openUri("https://ko-fi.com/champdev") }, modifier = Modifier.fillMaxWidth()) {
+                Ico(R.drawable.ic_coffee, p.cell, 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Ko-fi")
             }
         }
     }
