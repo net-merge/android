@@ -54,13 +54,13 @@ func (p tunProxy) DialContext(ctx context.Context, m *M.Metadata) (net.Conn, err
 		if err != nil {
 			return nil, err
 		}
-		return keepReading{conn}, nil
+		return &keepReading{Conn: conn}, nil
 	}
 	conn, err := p.b.DialPinnedGroup(ctx, dst, int(m.DstPort), group(6, m, dst))
 	if err != nil {
 		return nil, err
 	}
-	return keepReading{conn}, nil
+	return &keepReading{Conn: conn}, nil
 }
 
 func (p tunProxy) DialUDP(m *M.Metadata) (net.PacketConn, error) {
