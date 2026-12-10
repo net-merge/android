@@ -10,6 +10,8 @@
     <string name="switch_label">Merge Wi-Fi, mobile data and Ethernet</string>
     <string name="hint">Each new connection goes out over Wi-Fi, mobile data or Ethernet, balanced by how fast each one is. A single download stays on one network; many parallel connections (browsers, downloads with several streams, torrents) add up. Mobile data stays on while this is active, so watch your data plan.</string>
     <string name="no_networks">No networks yet</string>
+    <string name="err_start">net-merge could not turn on: %1$s</string>
+    <string name="err_vpn_refused">Android refused the VPN. Another VPN may be on, or the permission was taken back.</string>
     <string name="vpn_denied">net-merge needs VPN permission to route traffic.</string>
     <string name="credit">net-merge for Android, MIT license. First version by SenseiRedsmoke.</string>
 </resources>
