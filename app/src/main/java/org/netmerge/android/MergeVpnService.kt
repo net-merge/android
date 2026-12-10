@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.service.quicksettings.TileService
 import android.util.Log
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.InetAddress
@@ -133,11 +134,8 @@ class MergeVpnService : VpnService() {
         }
     }
 
-    private fun establish() {
-        main.removeCallbacks(establishAnyway)
-        if (Engine.phase.value != Engine.Phase.STARTING || tun != null) return
-        val nets = tracker?.current().orEmpty()
-
+    /** The TUN's settings. [discovery]: leave multicast and broadcast to the networks (Android 13+). */
+    private fun builder(nets: List<NetworkTracker.Tracked>, discovery: Boolean): Builder {
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(MTU)
@@ -147,9 +145,9 @@ class MergeVpnService : VpnService() {
             .addDnsServer("1.1.1.1")
             .addDnsServer("8.8.8.8")
             .addDisallowedApplication(packageName)
-            // Apps that bind to a network themselves (camera apps on a Wi-Fi without internet) get
-            // it, as with the VPN off. Everything else still comes through the TUN.
-            .allowBypass()
+            // No allowBypass(): with it, apps that pick a network themselves (speed tests) went
+            // around the TUN and used only that one (#8, #10). Devices on a network's own subnet
+            // are still reached through it, because the engine sends those flows there directly.
             .setConfigureIntent(
                 PendingIntent.getActivity(
                     this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
@@ -158,7 +156,7 @@ class MergeVpnService : VpnService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
         // Device discovery (mDNS, SSDP, broadcasts) has to reach the Wi-Fi itself; the engine relays
         // only unicast. ponytail: Android 13+ only; before it, the routes would have to be split by hand.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching {
+        if (discovery && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching {
             builder.excludeRoute(IpPrefix(InetAddress.getByName("224.0.0.0"), 4))
             builder.excludeRoute(IpPrefix(InetAddress.getByName("255.255.255.255"), 32))
         }.onFailure { Log.w(TAG, "discovery not excluded", it) }
@@ -168,20 +166,33 @@ class MergeVpnService : VpnService() {
             builder.addAddress("fd6e:6d65:7267::1", 64)
             builder.addRoute("::", 0)
             builder.addDnsServer("2606:4700:4700::1111")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (discovery && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 builder.excludeRoute(IpPrefix(InetAddress.getByName("ff00::"), 8))
             }
         }.onFailure { Log.w(TAG, "IPv6 not captured", it) }
+        return builder
+    }
 
-        val pfd = try {
-            builder.establish()
+    private fun establish() {
+        main.removeCallbacks(establishAnyway)
+        if (Engine.phase.value != Engine.Phase.STARTING || tun != null) return
+        val nets = tracker?.current().orEmpty()
+
+        // Some ROMs reject the routes left out for device discovery (HyperOS 3 on Android 16, #9):
+        // establish then throws, and the switch used to drop back to off without a word. Try once
+        // without them before giving up, and say why if that fails too.
+        var failure: Exception? = null
+        fun attempt(discovery: Boolean): ParcelFileDescriptor? = try {
+            builder(nets, discovery).establish()
         } catch (e: Exception) {
-            Log.e(TAG, "establish failed", e)
+            Log.e(TAG, "establish failed (discovery routes: $discovery)", e)
+            failure = e
             null
         }
+        val pfd = attempt(true) ?: if (failure != null) attempt(false) else null
         if (pfd == null) {
-            // Not prepared (permission revoked) or another VPN took over.
-            shutdown()
+            // Without an exception: not prepared (permission revoked) or another VPN took over.
+            fail(failure?.message ?: getString(R.string.err_vpn_refused))
             return
         }
         tun = pfd
@@ -192,7 +203,7 @@ class MergeVpnService : VpnService() {
             netmerge.Netmerge.start(pfd.detachFd().toLong(), MTU.toLong())
         } catch (e: Exception) {
             Log.e(TAG, "engine start failed", e)
-            shutdown()
+            fail(e.message ?: e.toString())
             return
         }
         Engine.setPhase(Engine.Phase.ON)
@@ -248,6 +259,12 @@ class MergeVpnService : VpnService() {
         if (tun != null) {
             setUnderlyingNetworks(if (nets.isEmpty()) null else nets.map { it.network }.toTypedArray())
         }
+    }
+
+    /** Turns off and says why, so a failed start is not just the switch flipping back. */
+    private fun fail(reason: String) {
+        Toast.makeText(this, getString(R.string.err_start, reason), Toast.LENGTH_LONG).show()
+        shutdown()
     }
 
     private fun shutdown() {
