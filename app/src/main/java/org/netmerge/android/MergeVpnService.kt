@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -20,8 +21,10 @@ import android.util.Log
 import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.NetworkInterface
 
 /**
  * Captures all traffic with a TUN and hands it to the Go engine, which re-dials every flow over
@@ -38,6 +41,7 @@ class MergeVpnService : VpnService() {
         private const val CHANNEL = "status"
         private const val NOTIF_ID = 1
         private const val MTU = 9000
+        private const val PROXY_PORT = 8282
 
         /** How long to wait for the first network before bringing the VPN up anyway. */
         private const val NETWORK_WAIT_MS = 3000L
@@ -78,10 +82,13 @@ class MergeVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var tracker: NetworkTracker? = null
     private var ticks = 0
+    /** The laptop proxy's "address:port" while USB tethering is on, else "". */
+    private var proxy = ""
     private val main = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
         override fun run() {
             Engine.sample()
+            updateProxy()
             if (ticks++ % 2 == 0) updateNotification()
             val phase = Engine.phase.value
             when (netmerge.Netmerge.autoTick(phase == Engine.Phase.ON).toInt()) {
@@ -104,6 +111,34 @@ class MergeVpnService : VpnService() {
         if (Engine.phase.value == Engine.Phase.OFF) begin(intent?.action == ACTION_BOOT)
         return START_STICKY
     }
+
+    /**
+     * Runs the proxy while the service is up and USB tethering is on, also while merging has
+     * paused itself, so the laptop keeps its internet. It listens on the tethering address only.
+     */
+    private fun updateProxy() {
+        val up = Engine.phase.value == Engine.Phase.ON || Engine.phase.value == Engine.Phase.PAUSED
+        val ip = if (up) usbTetherAddress() else null
+        val addr = if (ip == null) "" else "$ip:$PROXY_PORT"
+        proxy = runCatching { netmerge.Netmerge.setProxy(addr); addr }
+            .onFailure { Log.w(TAG, "proxy not started", it) }
+            .getOrDefault("")
+    }
+
+    private fun usbTetherAddress(): String? = runCatching {
+        // A USB Ethernet adapter can be called usb0 too, but it is a network the phone uses,
+        // while a tethering interface is not one. Android 15+ lists the tethering link too, as a
+        // local network, so only networks that offer internet count.
+        @Suppress("DEPRECATION")
+        val uplinks = connectivity.allNetworks
+            .filter { connectivity.getNetworkCapabilities(it)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+            .mapNotNull { connectivity.getLinkProperties(it)?.interfaceName }.toSet()
+        NetworkInterface.getNetworkInterfaces().asSequence()
+            .filter { n -> n.isUp && n.name !in uplinks && listOf("rndis", "usb", "ncm").any { n.name.startsWith(it) } }
+            .flatMap { it.inetAddresses.asSequence() }
+            .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
+            ?.hostAddress
+    }.getOrNull()
 
     /**
      * Starts tracking networks first and brings the TUN up once at least one is known. Bringing
@@ -270,6 +305,8 @@ class MergeVpnService : VpnService() {
     private fun shutdown() {
         main.removeCallbacks(refresh)
         main.removeCallbacks(establishAnyway)
+        runCatching { netmerge.Netmerge.setProxy("") }
+        proxy = ""
         if (Engine.phase.value != Engine.Phase.OFF) netmerge.Netmerge.stop()
         runCatching { netmerge.Netmerge.setOwnerResolver(null) }
         Engine.setPhase(Engine.Phase.OFF)
@@ -345,6 +382,7 @@ class MergeVpnService : VpnService() {
         val stats = Engine.stats.value
         val text = if (stats.isEmpty()) getString(R.string.notif_waiting)
         else stats.joinToString("\n") { "${it.name}: ${Stats.rate(it.rateIn + it.rateOut)} · ${it.status}" }
-        nm.notify(NOTIF_ID, buildNotification(text))
+        val laptop = if (proxy.isEmpty()) "" else "\n" + getString(R.string.notif_proxy, proxy)
+        nm.notify(NOTIF_ID, buildNotification(text + laptop))
     }
 }

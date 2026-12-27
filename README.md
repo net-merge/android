@@ -80,6 +80,9 @@ Requires Android 8.0 or newer.
 
 ## Using it
 
+- **Laptop over USB:** turn on USB tethering while merging is on, and the notification shows a
+  *Laptop proxy* address. Set it as the laptop's HTTP proxy to use the phone's networks together.
+  Plain tethering shares only one of them.
 - **Power button:** turns merging on and off. A notification with a Stop button stays while it
   is on.
 - **Network cards:** each network's status, its share of the traffic, and its live download and
