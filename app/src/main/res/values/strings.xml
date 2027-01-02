@@ -4,6 +4,7 @@
     <string name="channel_name">net-merge status</string>
     <string name="notif_title">Merging your connections</string>
     <string name="notif_waiting">Waiting for networks</string>
+    <string name="notif_proxy">Laptop proxy: %1$s</string>
     <string name="notif_paused_title">net-merge is paused</string>
     <string name="notif_paused">One connection works. Merging starts again when a second one does.</string>
     <string name="stop">Stop</string>
